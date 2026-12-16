@@ -14,7 +14,7 @@ Claude calls `save_note` over MCP. This server checks the request, converts the 
 
 ## Status
 
-Under construction. The repository now has the platform-neutral core (`src/core/`), a Node adapter, a Cloudflare Workers adapter, and deployment examples. **The server still answers `501 Not Implemented` to every request**, so do not deploy it yet. The Notesnook client, MCP endpoint, OAuth login and setup guide are being added in reviewed steps.
+Under construction. The repository now has the platform-neutral core (`src/core/`), the Notesnook client, a Node adapter, a Cloudflare Workers adapter, and deployment examples. **The server still answers `501 Not Implemented` to every request**, so do not deploy it yet. The MCP endpoint, OAuth login and setup guide are being added in reviewed steps.
 
 ## Layout
 
