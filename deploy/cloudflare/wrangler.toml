@@ -3,6 +3,10 @@
 # Placeholders only. Do not add an account id, a route, a KV namespace id or a
 # secret to this file: secrets are set with `wrangler secret put`.
 #
+# The maintainers did not deploy this configuration to a live Cloudflare
+# account. The README marks the Cloudflare path as not tested by the
+# maintainers.
+#
 # Run wrangler from the repository root:
 #   npx wrangler deploy --config deploy/cloudflare/wrangler.toml
 name = "claude-notesnook"

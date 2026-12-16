@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "./harness.mjs";
 import { fileStorage } from "../src/adapters/file-storage.js";
@@ -27,7 +28,7 @@ test("storage: memory adapter honours TTL and delete", async () => {
 });
 
 test("storage: file adapter persists, hashes keys and honours TTL", async () => {
-  const directory = await mkdtemp("/tmp/opencode/claude-notesnook-");
+  const directory = await mkdtemp(path.join(tmpdir(), "claude-notesnook-"));
   try {
     let now = 1000;
     const first = fileStorage(directory, { now: () => now });
