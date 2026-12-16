@@ -1,42 +1,43 @@
 # Claude Notesnook
 
-An open-source, self-hostable [MCP](https://modelcontextprotocol.io) server that lets Claude save a note into **your own** Notesnook account through the Notesnook Inbox API.
+An open-source, self-hostable [MCP](https://modelcontextprotocol.io) server that lets Claude save a note into **your own** Notesnook account through the Notesnook Inbox API. It exposes one tool, `save_note(title, body, tags?)`, and it is write-only: the Inbox API cannot read notes, so the server cannot search or read them.
 
-> **Unofficial.** This project is not affiliated with, endorsed by, or supported by Notesnook or Anthropic. It uses their public APIs and names only to describe what it connects to. **Use at your own risk.**
+> **Not affiliated.** This is an independent project. It is not made by, endorsed by or associated with Notesnook (Streetwriters) or Anthropic. It only uses Notesnook's public Inbox API. **Use at your own risk; no warranty** (see [LICENSE](LICENSE)).
 
-## What it is
+## How it works
 
-One Cloudflare Worker, one tool:
+```
+Claude  ->  your server (this project)  ->  Notesnook Inbox API
+```
 
-| Tool | What it does |
-| --- | --- |
-| `save_note(title, body, tags?)` | Saves one note to your Notesnook inbox. |
-
-- **Write-only.** The Inbox API can add notes but cannot read them, so there is no search or read tool and the server never sees your notes.
-- **You approve every note.** Claude shows the note and asks before it calls the tool. This server adds no second approval screen.
-- **Single user.** v1 is designed for one owner, signed in through OAuth. There are no anonymous writes.
-- **Free tier only.** It is designed to run on Cloudflare Workers' free plan: no card, no paid services, no database add-ons.
-- **No telemetry.** The only outbound request is to `inbox.notesnook.com`.
+Claude calls `save_note` over MCP. This server checks the request, converts the note to balanced HTML, and posts it to `inbox.notesnook.com` with your inbox key. Notesnook encrypts the note and queues it; it appears in your Notesnook apps after the next sync. The server keeps no copy of the note. Its only outbound request is to `inbox.notesnook.com`; there is no telemetry.
 
 ## Status
 
-v1 is being built in small, reviewed steps. This repository currently contains only the scaffold: there is no working tool yet, so do not deploy it. Setup instructions will be added once v1 is complete.
+Under construction. The repository now has the platform-neutral core (`src/core/`), a Node adapter, a Cloudflare Workers adapter, and deployment examples. **The server still answers `501 Not Implemented` to every request**, so do not deploy it yet. The Notesnook client, MCP endpoint, OAuth login and setup guide are being added in reviewed steps.
 
-## Design
+## Layout
 
-These are the v1 requirements the code is being built against. They are not all implemented yet.
+```
+src/core/                  all logic, Web-standard APIs only
+src/adapters/node.js       Node 22+ (node:http), no dependencies
+src/adapters/cloudflare.js Cloudflare Workers entry point
+deploy/cloudflare/         wrangler.toml (placeholders only)
+deploy/docker/             Dockerfile, compose example, .env.example
+tests/                     dependency-free test runner
+```
 
-- **One tool, validated input.** `save_note` takes a title, a body and optional tags. Title and body have size caps, the tag count is capped, and every input error gets a clear message.
-- **No open server.** Every MCP request needs a bearer token issued by this server. The token endpoint uses OAuth 2.0 with PKCE (S256) and rotating refresh tokens. Tokens are never accepted in a URL or query string.
-- **Secrets stay in Cloudflare.** The Notesnook inbox key and the owner login secret are Cloudflare secrets, set with `wrangler secret put`. They are never in the repository, logs or error messages.
-- **Safe HTML.** The body is converted to balanced, escaped HTML before it is sent, because Notesnook turns unbalanced HTML into a code block.
-- **Gentle on the API.** Requests are rate-limited well under Notesnook's limit of 60 per minute.
+The core exports `handle(request, env, storage) -> Response`. A host adapter only has to turn its native request into a `Request`, call `handle`, and write the `Response` back. Cloudflare is one free option, not a requirement.
 
-## Requirements
+## Development
 
-- A Notesnook account with the Inbox API enabled.
-- A Cloudflare account on the Workers free plan (no card required).
-- Claude with custom connectors (claude.ai, desktop or mobile).
+Node 22 or newer, no install step:
+
+```
+node tests/run.mjs
+```
+
+`ONLY=<text>` runs the tests whose name contains `<text>`. The CI check is named `tests`.
 
 ## Licence
 

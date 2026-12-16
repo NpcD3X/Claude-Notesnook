@@ -1,0 +1,13 @@
+# Claude Notesnook - Cloudflare Worker
+#
+# Placeholders only. Do not add an account id, a route, a KV namespace id or a
+# secret to this file: secrets are set with `wrangler secret put`.
+#
+# Run wrangler from the repository root:
+#   npx wrangler deploy --config deploy/cloudflare/wrangler.toml
+name = "claude-notesnook"
+main = "../../src/adapters/cloudflare.js"
+compatibility_date = "2026-12-15"
+
+# Workers free plan; no paid features are enabled.
+workers_dev = true

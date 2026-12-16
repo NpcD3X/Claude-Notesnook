@@ -1,0 +1,17 @@
+# Example Docker Compose file. Copy this directory or run from here:
+#
+#   cp .env.example .env      # then fill in the values
+#   docker compose up -d --build
+#
+# The build context is the repository root, two levels up.
+services:
+  claude-notesnook:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: claude-notesnook:local
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    env_file:
+      - .env

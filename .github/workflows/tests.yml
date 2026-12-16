@@ -18,6 +18,9 @@ jobs:
         with:
           node-version: 22
       - name: Syntax check
-        run: node --check src/worker.js
+        run: |
+          node --check src/core/app.js
+          node --check src/adapters/node.js
+          node --check src/adapters/cloudflare.js
       - name: Tests
         run: node tests/run.mjs
