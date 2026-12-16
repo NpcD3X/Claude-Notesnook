@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "./harness.mjs";
-import { handle } from "../src/core/app.js";
+import { handle as coreHandle } from "../src/core/app.js";
 import { INBOX_URL } from "../src/core/notesnook.js";
+import { memoryStorage } from "../src/core/storage.js";
 import { signAccessToken } from "../src/core/tokens.js";
 import { accessToken, mcpRequest, rpc, testConfig, testEnv, withFetch } from "./helpers.mjs";
 
+const storage = memoryStorage();
+const handle = (request, env) => coreHandle(request, env, storage);
 const ok = () => new Response(JSON.stringify({ success: true }), { status: 200 });
 
 test("mcp: healthz answers without secrets", async () => {
@@ -298,6 +301,28 @@ test("mcp: a foreign Origin is refused", async () => {
     undefined,
   );
   assert.equal(same.status, 200);
+});
+
+test("mcp: save_note is rate limited well under Notesnook's limit", async () => {
+  const bucket = Math.floor(Date.now() / 60_000);
+  await storage.put(`rate:save_note:${bucket}`, "6");
+  let called = false;
+  await withFetch(
+    async () => {
+      called = true;
+      return ok();
+    },
+    async () => {
+      const res = await handle(
+        await mcpRequest(rpc(1, "tools/call", { name: "save_note", arguments: { title: "t", body: "" } })),
+        testEnv(),
+      );
+      const body = await res.json();
+      assert.equal(body.result.isError, true);
+      assert.match(body.result.content[0].text, /Rate limit reached/);
+    },
+  );
+  assert.equal(called, false);
 });
 
 test("mcp: other paths are 404", async () => {

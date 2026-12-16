@@ -14,7 +14,7 @@ Claude calls `save_note` over MCP. This server checks the request, converts the 
 
 ## Status
 
-Under construction. The repository now has the platform-neutral core (`src/core/`), the Notesnook client, the MCP endpoint with `save_note`, a Node adapter, a Cloudflare Workers adapter, and deployment examples. The OAuth login is not built yet, so no Claude client can sign in and the server is not usable. **Do not deploy it yet.** OAuth, the hosting guide and the self-hosting walkthrough are being added in reviewed steps.
+Under construction. The core, the Notesnook client, the MCP endpoint with `save_note`, the single-owner OAuth login, and Node and Cloudflare storage adapters are implemented. The step-by-step hosting guide and the clean-room deployment check are still being added. Until that guide lands, there is no supported installation path; do not deploy from this commit.
 
 ## Layout
 

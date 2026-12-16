@@ -24,8 +24,13 @@ jobs:
           node --check src/core/html.js
           node --check src/core/mcp.js
           node --check src/core/notesnook.js
+          node --check src/core/oauth.js
+          node --check src/core/ratelimit.js
+          node --check src/core/storage.js
           node --check src/core/tokens.js
           node --check src/adapters/node.js
           node --check src/adapters/cloudflare.js
+          node --check src/adapters/file-storage.js
+          node --check src/adapters/kv-storage.js
       - name: Tests
         run: node tests/run.mjs

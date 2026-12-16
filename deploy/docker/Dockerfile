@@ -5,11 +5,16 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8787
+ENV STORAGE_DIR=/data
 
 COPY package.json ./
 COPY src ./src
 
+# OAuth state lives here; the node user must be able to write it.
+RUN mkdir -p /data && chown node:node /data
+
 USER node
 EXPOSE 8787
+VOLUME ["/data"]
 
 CMD ["node", "src/adapters/node.js"]

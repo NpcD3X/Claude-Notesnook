@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { test } from "./harness.mjs";
 import cloudflare from "../src/adapters/cloudflare.js";
 import { MAX_REQUEST_BYTES, readBody, start } from "../src/adapters/node.js";
+import { memoryStorage } from "../src/core/storage.js";
 import { testEnv } from "./helpers.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -33,16 +34,22 @@ test("restructure: the core and both adapters exist", async () => {
 });
 
 test("restructure: the Cloudflare adapter passes through to the core", async () => {
+  const map = new Map();
+  const kv = {
+    get: async (key) => map.get(key) ?? null,
+    put: async (key, value) => void map.set(key, value),
+    delete: async (key) => void map.delete(key),
+  };
   const res = await cloudflare.fetch(
     new Request("https://notes.test/mcp", { method: "POST", headers: { "content-type": "application/json" } }),
-    testEnv(),
+    { ...testEnv(), OAUTH_KV: kv },
   );
   assert.equal(res.status, 401);
   assert.equal((await res.json()).error, "unauthorized");
 });
 
 test("restructure: the Node adapter serves the core over HTTP", async () => {
-  const server = await start({ env: testEnv(), port: 0, host: "127.0.0.1" });
+  const server = await start({ env: testEnv(), storage: memoryStorage(), port: 0, host: "127.0.0.1" });
   try {
     const { port } = server.address();
     const res = await fetch(`http://127.0.0.1:${port}/mcp`, {

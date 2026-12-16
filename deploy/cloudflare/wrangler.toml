@@ -11,3 +11,11 @@ compatibility_date = "2026-12-15"
 
 # Workers free plan; no paid features are enabled.
 workers_dev = true
+
+# OAuth codes, refresh tokens and rate-limit counters live here. Create the
+# namespace once (`npx wrangler kv namespace create OAUTH_KV`) and replace the
+# placeholder id with the id it prints. Do not commit a real id if you prefer
+# to keep it private; this repository uses a placeholder only.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

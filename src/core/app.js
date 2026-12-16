@@ -7,6 +7,15 @@
 
 import { describeConfigError, loadConfig } from "./config.js";
 import { handleRpc } from "./mcp.js";
+import {
+  authorizationServerMetadata,
+  handleAuthorizeGet,
+  handleAuthorizePost,
+  handleRegister,
+  handleToken,
+  protectedResourceMetadata,
+} from "./oauth.js";
+import { isStorage } from "./storage.js";
 import { verifyAccessToken } from "./tokens.js";
 
 const MAX_MCP_BYTES = 512 * 1024;
@@ -80,6 +89,10 @@ async function mcpEndpoint(request, url, config, storage) {
   return json(outcome.body);
 }
 
+function storageMissing() {
+  return json({ error: "server_misconfigured", message: "storage is not configured" }, 500);
+}
+
 /**
  * @param {Request} request
  * @param {Record<string, string | undefined>} env
@@ -95,11 +108,39 @@ export async function handle(request, env, storage) {
   }
 
   const url = new URL(request.url);
-  if (url.pathname === "/healthz") {
+  const { pathname } = url;
+
+  if (pathname === "/healthz") {
+    if (!isStorage(storage)) return storageMissing();
     return json({ ok: true, service: "claude-notesnook" });
   }
-  if (url.pathname === "/mcp") {
+
+  if (
+    pathname === "/.well-known/oauth-protected-resource" ||
+    pathname === "/.well-known/oauth-protected-resource/mcp"
+  ) {
+    return json(protectedResourceMetadata(config));
+  }
+  if (pathname === "/.well-known/oauth-authorization-server") {
+    return json(authorizationServerMetadata(config));
+  }
+
+  if (pathname.startsWith("/oauth/")) {
+    if (!isStorage(storage)) return storageMissing();
+    if (pathname === "/oauth/register") return handleRegister(request, config);
+    if (pathname === "/oauth/token") return handleToken(request, config, storage);
+    if (pathname === "/oauth/authorize") {
+      if (request.method === "POST") return handleAuthorizePost(request, config, storage);
+      if (request.method === "GET") return handleAuthorizeGet(request, config, storage);
+      return json({ error: "method_not_allowed" }, 405, { allow: "GET, POST" });
+    }
+    return json({ error: "not_found" }, 404);
+  }
+
+  if (pathname === "/mcp") {
+    if (!isStorage(storage)) return storageMissing();
     return mcpEndpoint(request, url, config, storage);
   }
+
   return json({ error: "not_found" }, 404);
 }
