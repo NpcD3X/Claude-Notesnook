@@ -20,8 +20,11 @@ jobs:
       - name: Syntax check
         run: |
           node --check src/core/app.js
+          node --check src/core/config.js
           node --check src/core/html.js
+          node --check src/core/mcp.js
           node --check src/core/notesnook.js
+          node --check src/core/tokens.js
           node --check src/adapters/node.js
           node --check src/adapters/cloudflare.js
       - name: Tests
