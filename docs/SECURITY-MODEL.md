@@ -50,7 +50,7 @@ Storage holds no note content. It holds:
 - Refresh tokens, keyed by a SHA-256 hash of the token, with the configured TTL.
 - Rate-limit counters and the login failure counter.
 
-The file adapter hashes keys into 64-hex filenames, writes atomically (temporary file + rename), and creates files with mode `0600` in a `0700` directory. The Cloudflare KV adapter uses KV's TTL (minimum 60 seconds). KV is eventually consistent; a code or refresh token could be seen as present for a short time after deletion in another location. The server is single-owner and normally single-instance, so this is acceptable, and the code record is also single-use in the normal path.
+The file adapter hashes keys into 64-hex filenames, writes atomically (temporary file + rename), and creates files with mode `0600`. When it creates the storage directory it uses mode `0700`; the Docker image creates `/data` with the same mode. The Cloudflare KV adapter uses KV's TTL (minimum 60 seconds). KV is eventually consistent; a code or refresh token could be seen as present for a short time after deletion in another location. The server is single-owner and normally single-instance, so this is acceptable, and the code record is also single-use in the normal path.
 
 ## Network and transport
 
@@ -82,6 +82,7 @@ The HTML builder escapes all text, only links `http(s)` URLs, and opens/closes e
 ## Known limitations
 
 - **Duplicate notes on retry.** If Notesnook accepts a note but the response is lost, Claude may retry and create a duplicate. The Inbox API has no idempotency key.
+- **Rate limiting is not atomic.** The fixed-window counter reads and then writes, so concurrent requests can exceed the limit by a small amount.
 - **No per-IP rate limit in the core.** The core does not trust `CF-Connecting-IP` or `X-Forwarded-For` because a host may not set them. Add a limit at the reverse proxy if you need one.
 - **Global login lockout.** A remote attacker can keep the owner out for 15 minutes at a time. This is a deliberate trade-off for a single-user server; it never reveals whether a password was close.
 - **Stateless access tokens.** They cannot be revoked individually before expiry; rotate `SIGNING_SECRET` to revoke all.

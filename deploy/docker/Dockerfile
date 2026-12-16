@@ -11,7 +11,7 @@ COPY package.json ./
 COPY src ./src
 
 # OAuth state lives here; the node user must be able to write it.
-RUN mkdir -p /data && chown node:node /data
+RUN mkdir -p /data && chown node:node /data && chmod 700 /data
 
 USER node
 EXPOSE 8787

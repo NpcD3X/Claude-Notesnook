@@ -76,7 +76,7 @@ You need:
 3. **A public HTTPS URL on port 443.** Claude connects to your server from Anthropic's infrastructure, so `localhost` will not work for the real connector. You need a domain and a reverse proxy, or a tunnel. Section 6 covers this.
 4. **A Claude plan that allows custom connectors.** Free allows one custom connector; paid plans allow more.
 
-You do **not** need a credit card, a paid Cloudflare plan, a database, or a Notesnook subscription for the Inbox API itself. The server has no runtime dependencies.
+You do **not** need a credit card, a paid Cloudflare plan or a database. The server has no runtime dependencies.
 
 ## 5. Step 1: create the Notesnook inbox key
 
@@ -254,11 +254,11 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
 3. Create an environment file that only your user can read:
 
    ```bash
-   sudo install -m 600 /dev/null /etc/claude-notesnook.env
+   sudo install -m 600 -o "$USER" -g "$(id -gn)" /dev/null /etc/claude-notesnook.env
    sudoedit /etc/claude-notesnook.env
    ```
 
-   Put these lines in it, with your own values:
+   The file is owned by your user so the foreground test can read it; systemd reads it as root. Put these lines in it, with your own values:
 
    ```
    NOTESNOOK_INBOX_KEY=your-inbox-key
@@ -283,7 +283,7 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
    curl -fsS http://127.0.0.1:8787/healthz
    ```
 
-5. Keep it running with systemd (adjust paths if yours differ):
+5. Keep it running with systemd. Save this as `/etc/systemd/system/claude-notesnook.service` (adjust paths if yours differ):
 
    ```ini
    [Unit]
@@ -345,7 +345,7 @@ These steps follow Claude's custom connector documentation. The maintainers did 
 7. Back in Claude, open the connector's settings and set the `save_note` tool to **ask each time**. Do not choose **Always allow**. Keep the approval on so you see every note before it is saved.
 8. If you use **Research** mode, turn this connector off for research chats. A research run can call tools many times; this server rate-limits, but the safest choice is to leave `save_note` out of research.
 
-On the Free plan you can add one custom connector. On paid plans you can add more. The same connector appears on the Claude surfaces that support custom connectors; you do not run a separate server per device.
+On the Free plan you can add one custom connector. On paid plans you can add more. Add it once in Claude; the Claude apps that support custom connectors use the same connector, so you do not run a separate server per device.
 
 **If the connector cannot connect,** see [Troubleshooting](#11-troubleshooting). The most common cause is a `PUBLIC_URL` that does not match the URL you typed into Claude exactly.
 
