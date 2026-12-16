@@ -8,6 +8,7 @@ import {
   NotesnookError,
   saveNote,
 } from "./notesnook.js";
+import { checkRateLimit } from "./ratelimit.js";
 
 export const SERVER_INFO = Object.freeze({ name: "claude-notesnook", version: "0.1.0" });
 export const TOOL_NAME = "save_note";
@@ -82,7 +83,7 @@ function initializeResult(params) {
   };
 }
 
-async function callTool(id, params, config) {
+async function callTool(id, params, config, storage) {
   if (!params || typeof params !== "object" || Array.isArray(params)) {
     return rpcError(id, -32602, "Invalid params: expected an object.");
   }
@@ -92,6 +93,20 @@ async function callTool(id, params, config) {
   const args = params.arguments;
   if (!args || typeof args !== "object" || Array.isArray(args)) {
     return rpcError(id, -32602, "Invalid params: arguments must be an object.");
+  }
+
+  const limit = await checkRateLimit(storage, {
+    name: "save_note",
+    limit: config.rateLimitPerMinute,
+    windowSeconds: 60,
+  });
+  if (!limit.allowed) {
+    return rpcResult(id, {
+      content: [
+        { type: "text", text: `Rate limit reached. Try again in ${limit.retryAfter} seconds.` },
+      ],
+      isError: true,
+    });
   }
 
   try {
@@ -120,8 +135,6 @@ async function callTool(id, params, config) {
  * Returns { notification: true } or { body }.
  */
 export async function handleRpc(message, config, storage) {
-  void storage;
-
   if (Array.isArray(message)) {
     return { body: rpcError(null, -32600, "Batch requests are not supported.") };
   }
@@ -149,7 +162,7 @@ export async function handleRpc(message, config, storage) {
     case "tools/list":
       return { body: rpcResult(id, { tools: [SAVE_NOTE_TOOL] }) };
     case "tools/call":
-      return { body: await callTool(id, message.params, config) };
+      return { body: await callTool(id, message.params, config, storage) };
     default:
       return { body: rpcError(id, -32601, `Method not found: ${clip(message.method, 64)}`) };
   }

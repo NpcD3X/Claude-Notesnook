@@ -40,6 +40,24 @@ export async function sha256Base64Url(text) {
   return base64UrlEncode(await crypto.subtle.digest("SHA-256", encoder.encode(String(text))));
 }
 
+export async function signText(secret, text) {
+  const signature = await crypto.subtle.sign("HMAC", await hmacKey(secret), encoder.encode(String(text)));
+  return base64UrlEncode(signature);
+}
+
+export async function verifyText(secret, text, signature) {
+  try {
+    return await crypto.subtle.verify(
+      "HMAC",
+      await hmacKey(secret),
+      base64UrlDecode(signature),
+      encoder.encode(String(text)),
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function constantTimeEqual(a, b) {
   if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) return false;
   let difference = 0;

@@ -8,6 +8,8 @@
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { handle } from "../core/app.js";
+import { ConfigError, describeConfigError, loadConfig } from "../core/config.js";
+import { fileStorage } from "./file-storage.js";
 
 export const MAX_REQUEST_BYTES = 1024 * 1024;
 
@@ -83,10 +85,12 @@ export function createAppServer({ env = process.env, storage } = {}) {
   });
 }
 
-export function start({ env = process.env, storage, port, host } = {}) {
+export async function start({ env = process.env, storage, port, host } = {}) {
+  loadConfig(env);
+  const store = storage ?? fileStorage(env.STORAGE_DIR || "./data");
   const listenPort = port ?? (Number(env.PORT) || 8787);
   const listenHost = host ?? (env.HOST || "0.0.0.0");
-  const server = createAppServer({ env, storage });
+  const server = createAppServer({ env, storage: store });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(listenPort, listenHost, () => resolve(server));
@@ -102,7 +106,8 @@ if (isMain) {
       console.log(`claude-notesnook listening on port ${port}`);
     })
     .catch((error) => {
-      console.error(`claude-notesnook failed to start: ${error.message}`);
+      const message = error instanceof ConfigError ? describeConfigError(error) : error.message;
+      console.error(`claude-notesnook failed to start: ${message}`);
       process.exitCode = 1;
     });
 }

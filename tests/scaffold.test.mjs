@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { test } from "./harness.mjs";
-import { handle } from "../src/core/app.js";
+import { handle as coreHandle } from "../src/core/app.js";
+import { memoryStorage } from "../src/core/storage.js";
 import { testEnv } from "./helpers.mjs";
+
+const storage = memoryStorage();
+const handle = (request, env) => coreHandle(request, env, storage);
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFile(new URL(file, root), "utf8");
@@ -56,8 +60,8 @@ test("scaffold: README states it is independent and used at the owner's risk", a
   assert.match(text, /not made by, endorsed by or associated with Notesnook \(Streetwriters\) or Anthropic/i);
   assert.match(text, /use at your own risk/i);
   assert.match(text, /write-only/i);
-  assert.match(text, /OAuth login is not built yet/i);
-  assert.match(text, /do not deploy it yet/i);
+  assert.match(text, /single-owner OAuth login/i);
+  assert.match(text, /do not deploy from this commit/i);
   assert.match(text, /inbox\.notesnook\.com/);
   assert.match(text, /MIT/);
 });

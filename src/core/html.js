@@ -13,6 +13,9 @@ export const escapeHtml = (value) =>
 
 const escapeAttr = (value) => escapeHtml(value).replace(/"/g, "&quot;");
 
+export const escapeAttribute = (value) =>
+  escapeHtml(value).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
 /**
  * Escapes text and turns [text](url), bare http(s) links and **bold** into
  * HTML. Everything else, including any raw HTML in the input, stays text.

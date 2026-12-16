@@ -3,6 +3,10 @@
 # Placeholders only. Do not add an account id, a route, a KV namespace id or a
 # secret to this file: secrets are set with `wrangler secret put`.
 #
+# The maintainers did not deploy this configuration to a live Cloudflare
+# account. The README marks the Cloudflare path as not tested by the
+# maintainers.
+#
 # Run wrangler from the repository root:
 #   npx wrangler deploy --config deploy/cloudflare/wrangler.toml
 name = "claude-notesnook"
@@ -11,3 +15,11 @@ compatibility_date = "2026-12-15"
 
 # Workers free plan; no paid features are enabled.
 workers_dev = true
+
+# OAuth codes, refresh tokens and rate-limit counters live here. Create the
+# namespace once (`npx wrangler kv namespace create OAUTH_KV`) and replace the
+# placeholder id with the id it prints. Do not commit a real id if you prefer
+# to keep it private; this repository uses a placeholder only.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
