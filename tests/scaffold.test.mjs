@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { test } from "./harness.mjs";
 import { handle } from "../src/core/app.js";
+import { testEnv } from "./helpers.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFile(new URL(file, root), "utf8");
@@ -55,7 +56,8 @@ test("scaffold: README states it is independent and used at the owner's risk", a
   assert.match(text, /not made by, endorsed by or associated with Notesnook \(Streetwriters\) or Anthropic/i);
   assert.match(text, /use at your own risk/i);
   assert.match(text, /write-only/i);
-  assert.match(text, /501 Not Implemented/i);
+  assert.match(text, /OAuth login is not built yet/i);
+  assert.match(text, /do not deploy it yet/i);
   assert.match(text, /inbox\.notesnook\.com/);
   assert.match(text, /MIT/);
 });
@@ -73,12 +75,21 @@ test("scaffold: no local secret files are committed", async () => {
   }
 });
 
-test("scaffold: the core refuses every request until the tools land", async () => {
+test("scaffold: the core routes health and refuses unauthenticated MCP", async () => {
+  const health = await handle(new Request("https://notes.test/healthz"), testEnv(), undefined);
+  assert.equal(health.status, 200);
+
   for (const method of ["GET", "POST"]) {
-    const res = await handle(new Request("https://example.com/mcp", { method }), {}, undefined);
-    assert.equal(res.status, 501);
-    assert.match(res.headers.get("content-type"), /application\/json/);
-    const body = await res.json();
-    assert.equal(body.error, "not_implemented");
+    const res = await handle(
+      new Request("https://notes.test/mcp", {
+        method,
+        headers: { "content-type": "application/json" },
+        ...(method === "POST" ? { body: "{}" } : {}),
+      }),
+      testEnv(),
+      undefined,
+    );
+    assert.equal(res.status, 401);
+    assert.match(res.headers.get("www-authenticate"), /resource_metadata=/);
   }
 });

@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { test } from "./harness.mjs";
 import cloudflare from "../src/adapters/cloudflare.js";
 import { MAX_REQUEST_BYTES, readBody, start } from "../src/adapters/node.js";
+import { testEnv } from "./helpers.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFile(new URL(file, root), "utf8");
@@ -32,13 +33,16 @@ test("restructure: the core and both adapters exist", async () => {
 });
 
 test("restructure: the Cloudflare adapter passes through to the core", async () => {
-  const res = await cloudflare.fetch(new Request("https://example.com/mcp", { method: "POST" }), {});
-  assert.equal(res.status, 501);
-  assert.equal((await res.json()).error, "not_implemented");
+  const res = await cloudflare.fetch(
+    new Request("https://notes.test/mcp", { method: "POST", headers: { "content-type": "application/json" } }),
+    testEnv(),
+  );
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, "unauthorized");
 });
 
 test("restructure: the Node adapter serves the core over HTTP", async () => {
-  const server = await start({ env: {}, port: 0, host: "127.0.0.1" });
+  const server = await start({ env: testEnv(), port: 0, host: "127.0.0.1" });
   try {
     const { port } = server.address();
     const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
@@ -46,9 +50,9 @@ test("restructure: the Node adapter serves the core over HTTP", async () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
     });
-    assert.equal(res.status, 501);
-    assert.match(res.headers.get("content-type"), /application\/json/);
-    assert.equal((await res.json()).error, "not_implemented");
+    assert.equal(res.status, 401);
+    assert.match(res.headers.get("www-authenticate"), /resource_metadata=/);
+    assert.equal((await res.json()).error, "unauthorized");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
