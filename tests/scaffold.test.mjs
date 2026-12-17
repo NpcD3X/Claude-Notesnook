@@ -60,8 +60,10 @@ test("scaffold: README states it is independent and used at the owner's risk", a
   assert.match(text, /not made by, endorsed by or associated with Notesnook \(Streetwriters\) or Anthropic/i);
   assert.match(text, /use at your own risk/i);
   assert.match(text, /write-only/i);
-  assert.match(text, /single-owner OAuth login/i);
-  assert.match(text, /do not deploy from this commit/i);
+  assert.match(text, /single-owner server/i);
+  assert.match(text, /not tested by the maintainers/i);
+  assert.match(text, /docs\/SECURITY-MODEL\.md/);
+  assert.match(text, /Troubleshooting/);
   assert.match(text, /inbox\.notesnook\.com/);
   assert.match(text, /MIT/);
 });

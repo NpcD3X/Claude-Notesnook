@@ -325,9 +325,8 @@ test("oauth: bad PKCE, redirect, reused code and malformed token requests fail",
   assert.equal(badVerifier.body.error, "invalid_grant");
 
   const afterFailure = await exchange(storage, { clientId: client.client_id, code: first.code });
-  assert.equal(afterFailure.res.status, 200, "a failed verifier does not burn the code");
-  const reused = await exchange(storage, { clientId: client.client_id, code: first.code });
-  assert.equal(reused.body.error, "invalid_grant");
+  assert.equal(afterFailure.body.error, "invalid_grant", "a failed verifier burns the code");
+  assert.equal(await storage.get(`oauth:code:${await sha256Base64Url(first.code)}`), null);
 
   const second = await authorize(storage, client.client_id);
   const badRedirect = await exchange(storage, {
@@ -336,6 +335,7 @@ test("oauth: bad PKCE, redirect, reused code and malformed token requests fail",
     redirect: "http://localhost:9999/callback",
   });
   assert.equal(badRedirect.body.error, "invalid_grant");
+  assert.equal(await storage.get(`oauth:code:${await sha256Base64Url(second.code)}`), null);
 
   const jsonRequest = await handle(
     new Request("https://notes.test/oauth/token", {
@@ -370,6 +370,48 @@ test("oauth: bad PKCE, redirect, reused code and malformed token requests fail",
     storage,
   );
   assert.equal((await unsupported.json()).error, "unsupported_grant_type");
+});
+
+test("oauth: expired code and refresh records are rejected and deleted", async () => {
+  const storage = memoryStorage();
+  const { body: client } = await register(storage);
+
+  const code = "seeded-code-value";
+  const codeKey = `oauth:code:${await sha256Base64Url(code)}`;
+  await storage.put(
+    codeKey,
+    JSON.stringify({
+      clientId: client.client_id,
+      redirectUri: CLAUDE_REDIRECT,
+      codeChallenge: CHALLENGE,
+      scope: SCOPE,
+      expiresAt: Date.now() - 1000,
+    }),
+    { ttlSeconds: 300 },
+  );
+  const expiredCode = await exchange(storage, { clientId: client.client_id, code });
+  assert.equal(expiredCode.res.status, 400);
+  assert.equal(expiredCode.body.error, "invalid_grant");
+  assert.equal(await storage.get(codeKey), null, "an expired code is deleted");
+
+  const token = "seeded-refresh-value";
+  const refreshKey = `oauth:refresh:${await sha256Base64Url(token)}`;
+  await storage.put(
+    refreshKey,
+    JSON.stringify({ clientId: client.client_id, scope: SCOPE, expiresAt: Date.now() - 1000 }),
+    { ttlSeconds: 300 },
+  );
+  const expiredRefresh = await refresh(storage, client.client_id, token);
+  assert.equal(expiredRefresh.res.status, 400);
+  assert.equal(expiredRefresh.body.error, "invalid_grant");
+  assert.equal(await storage.get(refreshKey), null, "an expired refresh token is deleted");
+
+  // A failed exchange with the wrong client also consumes the code.
+  const other = await register(storage, { redirect: "http://localhost:9999/callback" });
+  const third = await authorize(storage, client.client_id);
+  const mismatch = await exchange(storage, { clientId: other.body.client_id, code: third.code });
+  assert.equal(mismatch.body.error, "invalid_grant");
+  assert.equal(await storage.get(`oauth:code:${await sha256Base64Url(third.code)}`), null);
 });
 
 test("oauth: refresh tokens rotate and a replay is invalid_grant", async () => {
