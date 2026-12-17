@@ -16,6 +16,11 @@ compatibility_date = "2026-12-15"
 # Workers free plan; no paid features are enabled.
 workers_dev = true
 
+# Do not publish a public preview address for every uploaded version. Cloudflare
+# leaves these on by default when workers.dev is on. Needs Wrangler 3.91 or newer;
+# an older Wrangler ignores it with a warning.
+preview_urls = false
+
 # OAuth codes, refresh tokens and rate-limit counters live here. Create the
 # namespace once (`npx wrangler kv namespace create OAUTH_KV`) and replace the
 # placeholder id with the id it prints. Do not commit a real id if you prefer

@@ -43,6 +43,8 @@ test("scaffold: Cloudflare config uses placeholders only", async () => {
   assert.doesNotMatch(text, /account_id/i);
   assert.doesNotMatch(text, /route\s*=/i);
   assert.doesNotMatch(text, /\b(api[_-]?key|secret|token)\s*=/i);
+  // No public per-version preview addresses.
+  assert.match(text, /^preview_urls = false$/m);
 });
 
 test("scaffold: CI workflow is named tests on Node 22 with read-only contents", async () => {
