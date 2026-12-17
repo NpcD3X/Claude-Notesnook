@@ -82,10 +82,10 @@ You do **not** need a credit card, a paid Cloudflare plan or a database. The ser
 
 Do this once per server (or once per device you want to revoke separately).
 
-1. Open Notesnook on desktop or the web.
-2. Go to **Settings > Account > Inbox**.
+1. Open Notesnook on desktop, the web or your phone.
+2. Go to **Settings > Account > Inbox**. In the mobile app the entry is called **Inbox API** and sits in the account settings.
 3. Turn on **Enable Inbox API**. If Notesnook asks about a PGP key, let it generate one, or use your own. Notesnook validates the key before saving it.
-4. In the **API Keys** section, choose **Create Key**.
+4. In the **API Keys** section, choose **Create Key**. Depending on the app version, Notesnook may already have made a default key when you turned the API on; prefer a key of your own, so you can revoke it without touching anything else that uses the Inbox API.
 5. Name it something you will recognise, for example `claude-notesnook`.
 6. Choose an expiry: `1 day`, `1 week`, `1 month` (the default), `1 year`, or `Never`. A shorter expiry is safer; when it expires, notes stop arriving with a 401 until you create a new key.
 7. Copy the key. It is shown once. Treat it like a password.
@@ -140,7 +140,31 @@ The full list of variables is in [section 12](#configuration-reference).
 
 ### 7a. Cloudflare Workers
 
-> The commands below follow Cloudflare's Wrangler documentation. The maintainers did not deploy this Worker to a live Cloudflare account, so the Cloudflare path is **not tested by the maintainers**. The Worker code and its adapter are covered by the test suite.
+There are two ways in. **Option 1 (dashboard, no command line)** was run end to end on a real Cloudflare account on 17 December 2026: deploy, sign in from Claude, one note delivered. **Option 2 (Wrangler)** follows Cloudflare's documentation and is **not tested by the maintainers**. Both use the same Worker code.
+
+#### Option 1: from the Cloudflare dashboard, with a GitHub-linked build
+
+1. Put the code in a GitHub repository you own (Cloudflare builds from a repository connected to your GitHub account). The maintainer built from the original repository; a fork should work the same way but was not tried.
+2. In the Cloudflare dashboard, go to **Storage & databases > KV > Create namespace**. Name it anything, for example `claude-notesnook-oauth`, and copy its **ID**. The ID is an identifier, not a secret.
+3. Go to **Workers & Pages > Create > Import a repository** and pick the repository. Use:
+   - **Worker name:** `claude-notesnook`
+   - **Production branch:** `main`
+   - **Build command:** leave empty
+   - **Deploy command**, with your own KV ID in place of `YOUR_KV_NAMESPACE_ID`:
+
+     ```
+     sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/YOUR_KV_NAMESPACE_ID/" deploy/cloudflare/wrangler.toml && npx wrangler deploy --config deploy/cloudflare/wrangler.toml
+     ```
+
+     The build checks out a fresh copy each time, so the placeholder in the repository stays untouched.
+   - Leave builds for non-production branches **off**, and do **not** turn on Cloudflare Access for this Worker: it would block Claude's requests.
+4. When the first build finishes, open the Worker's **Settings > Variables and Secrets** and add four values, each of type **Secret**: `NOTESNOOK_INBOX_KEY`, `OWNER_PASSWORD`, `SIGNING_SECRET` and `PUBLIC_URL` (`https://claude-notesnook.<your-subdomain>.workers.dev`, no trailing slash). Each one you add creates a new deployed version by itself.
+5. Open `https://claude-notesnook.<your-subdomain>.workers.dev/healthz`. Expected: `{"ok":true,"service":"claude-notesnook"}`. The Worker's overview page can say "No URLs enabled" even when this address works, so trust `/healthz`.
+6. **Updates:** a merge or push to `main` should start a new build. If you changed something and no new build appears under **Deployments** or **Builds**, start one from the **Builds** page. In the maintainer's run a merge did not start a build on its own, so check before assuming a change is live.
+
+The connector URL is `https://claude-notesnook.<your-subdomain>.workers.dev/mcp`.
+
+#### Option 2: with Wrangler from your computer
 
 1. Install Node 22 or newer and log in to Cloudflare:
 
@@ -334,7 +358,7 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
 
 ## 8. Step 4: add it to Claude
 
-These steps follow Claude's custom connector documentation. The maintainers did not connect a real Claude account to this server, so this step is **not tested by the maintainers**.
+These steps follow Claude's custom connector documentation. A real Claude account on the Free plan was connected to a real deployment on 17 December 2026 and a note arrived in Notesnook. The button labels below come from Claude's documentation and may differ slightly from what you see.
 
 1. Open Claude's connectors page: <https://claude.ai/customize/connectors>.
 2. Choose **Add**, then **Add custom connector**.
@@ -378,7 +402,7 @@ cd /opt/claude-notesnook     # or your clone
 git pull
 ```
 
-Then restart the service (systemd), rebuild the container (`docker compose -f deploy/docker/compose.yaml up -d --build`), or redeploy the Worker (`npx wrangler deploy --config deploy/cloudflare/wrangler.toml`). OAuth state and existing refresh tokens survive an update as long as the storage directory/volume/KV namespace and `SIGNING_SECRET` stay the same.
+Then restart the service (systemd), let the GitHub-linked build run on Cloudflare (or start one from the **Builds** page if none appears), rebuild the container (`docker compose -f deploy/docker/compose.yaml up -d --build`), or redeploy the Worker (`npx wrangler deploy --config deploy/cloudflare/wrangler.toml`). OAuth state and existing refresh tokens survive an update as long as the storage directory/volume/KV namespace and `SIGNING_SECRET` stay the same.
 
 ### Rotate the Notesnook inbox key
 
@@ -428,6 +452,9 @@ Rotating `SIGNING_SECRET` invalidates access tokens and the signed client regist
 | **"Unknown tag"** | The tag name is not configured and is not a 24-character ID. | Add `NOTESNOOK_TAGS=name:24hexid` or pass the tag ID. |
 | **"title/body must be at most …"** | The note exceeds the caps (200 title characters, 100,000 body characters, 20 tags). | Shorten the note or split it. |
 | **Docker: permission denied on `/data`** | A bind mount is owned by another user. | Use the named volume from the compose file, or `chown 1000:1000` the bind-mount directory. |
+| **Correct password, but the sign-in page does nothing** | An older version of this server blocked the redirect back to Claude in Chromium-based browsers (seen in Brave). A wrong password still showed an error, which made it look like a password problem. | Update to the current version and redeploy. |
+| **Cloudflare: my change is not live** | The GitHub push did not start a build. | Look under **Deployments**. If the newest one is older than your change, start a build from the **Builds** page. |
+| **Cloudflare: "No URLs enabled" on the overview page** | The overview can lag behind the real setting. | Open `/healthz` on the workers.dev address. If it answers, the address is on. |
 | **Cloudflare: KV id error on deploy** | The placeholder id is still in `wrangler.toml`. | Run `npx wrangler kv namespace create OAUTH_KV` and paste the id. |
 | **Claude shows "No tools"** | The connector connected but the tool list failed. | Check `/mcp` returns 401 without a token (expected), then reconnect. Check the Worker logs with `npx wrangler tail`. |
 

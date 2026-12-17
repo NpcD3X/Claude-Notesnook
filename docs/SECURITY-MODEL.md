@@ -95,10 +95,18 @@ The HTML builder escapes all text, only links `http(s)` URLs, and opens/closes e
 
 ## What was not tested
 
-- A real claude.ai, Desktop or mobile connection. The OAuth and MCP flows are covered by scripted HTTP tests, including an end-to-end run through the Node adapter.
-- A live Cloudflare deployment (`workerd`, real KV). The Cloudflare adapter is tested with a fake KV object.
+Checked once by hand on 17 December 2026 (not by CI, and not repeated on every change):
+
+- A real Claude account on the Free plan connected to a deployed server, signed in, and saved one note.
+- A live Cloudflare deployment on the Workers free plan with a real KV namespace, built from GitHub through the dashboard.
+- A real request to `inbox.notesnook.com`: one note arrived in the Notesnook app with its heading and bullets intact.
+
+Not tested at all:
+
+- Claude Desktop and Claude Code as clients. The OAuth and MCP flows are covered by scripted HTTP tests, including an end-to-end run through the Node adapter.
 - A Docker build or run. Docker was not available in the maintainers' environment.
-- A real request to `inbox.notesnook.com`. Every Notesnook path is tested with a mock fetch; no inbox key exists in the repository or CI.
+- The Wrangler command-line deploy path, a Node install under systemd, and Cloudflare Tunnel or Tailscale Funnel.
+- The sign-in page in browsers other than the one used for the live check (Brave, a Chromium-based browser). A header that blocked the redirect to Claude was found and fixed during that check; scripted tests cannot see browser-enforced policy, so a similar problem in another browser would not be caught by CI.
 
 ## If something goes wrong
 
