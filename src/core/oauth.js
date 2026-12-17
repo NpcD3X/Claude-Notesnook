@@ -509,16 +509,19 @@ async function exchangeCode(config, storage, form, clientId) {
   const code = form.get("code") || "";
   const redirectUri = form.get("redirect_uri") || "";
   const verifier = form.get("code_verifier") || "";
-  if (!code || !redirectUri || !verifier) {
-    return oauthError("invalid_request", "code, redirect_uri and code_verifier are required.");
-  }
-  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
-    return oauthError("invalid_grant", "The code verifier is invalid.");
-  }
+  if (!code) return oauthError("invalid_request", "code is required.");
 
+  // The code is single-use. Read it and delete it before validating anything,
+  // so a wrong verifier, a mismatched client or redirect, an expired record or
+  // a malformed record cannot be retried.
   const key = await codeKey(code);
   const raw = await storage.get(key);
   if (!raw) return oauthError("invalid_grant", "The authorization code is invalid or expired.");
+  await storage.delete(key);
+
+  if (!redirectUri || !verifier) {
+    return oauthError("invalid_request", "redirect_uri and code_verifier are required.");
+  }
 
   let record;
   try {
@@ -526,8 +529,14 @@ async function exchangeCode(config, storage, form, clientId) {
   } catch {
     return oauthError("invalid_grant", "The authorization code is invalid or expired.");
   }
+  if (!Number.isFinite(record.expiresAt) || record.expiresAt <= Date.now()) {
+    return oauthError("invalid_grant", "The authorization code is invalid or expired.");
+  }
   if (record.clientId !== clientId || record.redirectUri !== redirectUri) {
     return oauthError("invalid_grant", "The authorization code is invalid or expired.");
+  }
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
+    return oauthError("invalid_grant", "The code verifier is invalid.");
   }
 
   let matches = false;
@@ -541,7 +550,6 @@ async function exchangeCode(config, storage, form, clientId) {
   }
   if (!matches) return oauthError("invalid_grant", "The code verifier does not match.");
 
-  await storage.delete(key);
   return json(await issueTokens(config, storage, { clientId, scope: record.scope }));
 }
 
@@ -549,9 +557,12 @@ async function refresh(config, storage, form, clientId) {
   const token = form.get("refresh_token") || "";
   if (!token) return oauthError("invalid_request", "refresh_token is required.");
 
+  // Rotation is single-use too. Read and delete before validating, so an
+  // expired, mismatched or malformed record cannot be replayed.
   const key = await refreshKey(token);
   const raw = await storage.get(key);
   if (!raw) return oauthError("invalid_grant", "The refresh token is invalid or expired.");
+  await storage.delete(key);
 
   let record;
   try {
@@ -559,11 +570,13 @@ async function refresh(config, storage, form, clientId) {
   } catch {
     return oauthError("invalid_grant", "The refresh token is invalid or expired.");
   }
+  if (!Number.isFinite(record.expiresAt) || record.expiresAt <= Date.now()) {
+    return oauthError("invalid_grant", "The refresh token is invalid or expired.");
+  }
   if (record.clientId !== clientId) {
     return oauthError("invalid_grant", "The refresh token is invalid or expired.");
   }
 
-  await storage.delete(key);
   return json(await issueTokens(config, storage, { clientId, scope: record.scope }));
 }
 

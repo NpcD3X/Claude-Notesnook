@@ -12,7 +12,7 @@ services:
     image: claude-notesnook:local
     restart: unless-stopped
     ports:
-      - "8787:8787"
+      - "127.0.0.1:8787:8787"
     env_file:
       - .env
     volumes:

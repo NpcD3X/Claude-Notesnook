@@ -56,7 +56,7 @@ The file adapter hashes keys into 64-hex filenames, writes atomically (temporary
 
 - The only outbound request is `POST https://inbox.notesnook.com/`. There is no telemetry, analytics, update check, or CIMD fetch.
 - The server does not fetch the client metadata document from claude.ai, which is why it advertises DCR only and does not claim CIMD support.
-- `PUBLIC_URL` must be HTTPS (HTTP is allowed only for localhost). The Node and Docker adapters listen on plain HTTP and must sit behind a TLS-terminating reverse proxy or tunnel. Do not expose port 8787 directly to the internet.
+- `PUBLIC_URL` must be HTTPS (HTTP is allowed only for localhost). The Node adapter binds `127.0.0.1` by default, and the Docker compose example publishes the port on `127.0.0.1:8787` only. The server listens on plain HTTP behind a TLS-terminating reverse proxy or tunnel. Do not expose port 8787 directly to the internet.
 - The server sends the note to Notesnook over TLS. Notesnook's Inbox service encrypts the note with the account's PGP public key before storing it; the server never holds that key and cannot decrypt your notes.
 - `Origin`, when present, must equal `PUBLIC_URL`. Claude's server-side calls send no Origin; a browser page on another origin cannot use the endpoint.
 
@@ -83,6 +83,8 @@ The HTML builder escapes all text, only links `http(s)` URLs, and opens/closes e
 
 - **Duplicate notes on retry.** If Notesnook accepts a note but the response is lost, Claude may retry and create a duplicate. The Inbox API has no idempotency key.
 - **Rate limiting is not atomic.** The fixed-window counter reads and then writes, so concurrent requests can exceed the limit by a small amount.
+- **OAuth state is read then deleted.** Authorization codes and refresh tokens are read and then deleted. Two simultaneous requests can both pass the check on KV or file storage before either delete lands, so both can succeed. The window is small, the records are short-lived, and the server is meant for one owner and one instance, but it is not a strict single-use guarantee under a deliberate race.
+- **Login failures can be undercounted.** The failure counter is read, incremented and written. Parallel guesses can land between reads, so the five-attempt lockout can allow a few extra attempts.
 - **No per-IP rate limit in the core.** The core does not trust `CF-Connecting-IP` or `X-Forwarded-For` because a host may not set them. Add a limit at the reverse proxy if you need one.
 - **Global login lockout.** A remote attacker can keep the owner out for 15 minutes at a time. This is a deliberate trade-off for a single-user server; it never reveals whether a password was close.
 - **Stateless access tokens.** They cannot be revoked individually before expiry; rotate `SIGNING_SECRET` to revoke all.

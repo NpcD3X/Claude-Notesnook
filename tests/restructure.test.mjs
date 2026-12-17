@@ -72,20 +72,37 @@ test("restructure: the Node adapter rejects an oversized request body", async ()
   await assert.rejects(readBody(tooBig()), /too large/);
 });
 
+test("restructure: the Node adapter binds loopback by default", async () => {
+  const server = await start({ env: testEnv(), storage: memoryStorage(), port: 0 });
+  try {
+    assert.equal(server.address().address, "127.0.0.1");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("restructure: the Dockerfile runs as a non-root user with no install step", async () => {
   const text = await read("deploy/docker/Dockerfile");
   assert.match(text, /^FROM node:22-alpine$/m);
+  assert.match(text, /^ENV HOST=0\.0\.0\.0$/m);
   assert.match(text, /^USER node$/m);
   assert.match(text, /^CMD \["node", "src\/adapters\/node\.js"\]$/m);
   assert.doesNotMatch(text, /npm (install|ci)/);
 });
 
-test("restructure: the compose example builds the repo and reads .env", async () => {
+test("restructure: the compose example builds the repo and publishes on loopback", async () => {
   const text = await read("deploy/docker/compose.yaml");
   assert.match(text, /context: \.\.\/\.\./);
   assert.match(text, /dockerfile: deploy\/docker\/Dockerfile/);
   assert.match(text, /env_file:\n {6}- \.env/);
-  assert.match(text, /"8787:8787"/);
+  assert.match(text, /"127\.0\.0\.1:8787:8787"/);
+});
+
+test("restructure: .dockerignore excludes local secret files", async () => {
+  const text = await read(".dockerignore");
+  for (const entry of [".env", ".env.*", ".dev.vars"]) {
+    assert.ok(text.split("\n").includes(entry), `${entry} is ignored`);
+  }
 });
 
 test("restructure: the env example contains names and placeholders only", async () => {

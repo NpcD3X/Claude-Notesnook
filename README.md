@@ -215,7 +215,7 @@ The connector URL is `https://claude-notesnook.<your-subdomain>.workers.dev/mcp`
    docker compose -f deploy/docker/compose.yaml up -d --build
    ```
 
-   The image runs as the `node` user and keeps OAuth state in the named volume `claude-notesnook-data` mounted at `/data`.
+   The image runs as the `node` user and keeps OAuth state in the named volume `claude-notesnook-data` mounted at `/data`. The compose example publishes the port on `127.0.0.1:8787` only, so it is not exposed on other interfaces; the image sets `HOST=0.0.0.0` inside the container so the published port can reach it.
 
 3. Check it:
 
@@ -277,7 +277,7 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
    node /opt/claude-notesnook/src/adapters/node.js
    ```
 
-   It prints `claude-notesnook listening on port 8787`. In another terminal:
+   It prints `claude-notesnook listening on port 8787` and binds `127.0.0.1` by default. In another terminal:
 
    ```bash
    curl -fsS http://127.0.0.1:8787/healthz
@@ -477,7 +477,7 @@ All values come from the environment. Required values stop the server if missing
 | `REFRESH_TOKEN_TTL_SECONDS` | No | `2592000` | Refresh token lifetime, 3600 to 31622400. |
 | `STORAGE_DIR` | No | `./data` | Node file storage directory. The Docker image uses `/data`. |
 | `PORT` | No | `8787` | Node listen port. |
-| `HOST` | No | `0.0.0.0` | Node listen address. |
+| `HOST` | No | `127.0.0.1` | Node listen address. The Docker image sets `0.0.0.0` inside the container. |
 | `OAUTH_KV` | Cloudflare only | — | KV binding name in `wrangler.toml`. The adapter reads it automatically. |
 
 The server refuses to start (Node) or returns `500 server_misconfigured` (Cloudflare) when a required value is missing or too weak. The message names the variable and the rule, never the value.

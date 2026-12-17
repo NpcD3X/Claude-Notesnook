@@ -27,6 +27,7 @@ test("docs: README has every required section", async () => {
   assert.match(readme, /wrangler secret put NOTESNOOK_INBOX_KEY/);
   assert.match(readme, /docker compose -f deploy\/docker\/compose\.yaml/);
   assert.match(readme, /node \/opt\/claude-notesnook\/src\/adapters\/node\.js/);
+  assert.match(readme, /\| `HOST` \| No \| `127\.0\.0\.1` \|/);
   assert.match(readme, /https:\/\/claude\.ai\/api\/mcp\/auth_callback|claude\.ai/);
 });
 

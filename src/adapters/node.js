@@ -2,8 +2,8 @@
 //
 //   node src/adapters/node.js
 //
-// Environment: PORT (default 8787), HOST (default 0.0.0.0). Later pull requests
-// add the server configuration and file storage here.
+// Environment: PORT (default 8787), HOST (default 127.0.0.1). The Docker image
+// sets HOST=0.0.0.0 itself so the published port can reach the container.
 
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
@@ -89,7 +89,7 @@ export async function start({ env = process.env, storage, port, host } = {}) {
   loadConfig(env);
   const store = storage ?? fileStorage(env.STORAGE_DIR || "./data");
   const listenPort = port ?? (Number(env.PORT) || 8787);
-  const listenHost = host ?? (env.HOST || "0.0.0.0");
+  const listenHost = host ?? (env.HOST || "127.0.0.1");
   const server = createAppServer({ env, storage: store });
   return new Promise((resolve, reject) => {
     server.once("error", reject);
