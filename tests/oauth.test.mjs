@@ -225,6 +225,22 @@ test("oauth: the login page shows the redirect host and no password", async () =
   assert.equal(page.html.includes(PASSWORD), false);
 });
 
+test("oauth: the login page lets the form redirect to Claude, and to nothing else", async () => {
+  const storage = memoryStorage();
+  const { body } = await register(storage);
+  const page = await getLogin(storage, body.client_id);
+  const csp = page.res.headers.get("content-security-policy");
+  const formAction = csp.match(/form-action ([^;]+)/)[1].split(" ");
+  // Without the Claude origin here, Chromium blocks the redirect that follows a
+  // correct password and the sign-in appears to do nothing.
+  assert.ok(formAction.includes(new URL(CLAUDE_REDIRECT).origin));
+  assert.ok(formAction.includes("'self'"));
+  const allowed = new Set(["'self'", "https://claude.ai", "http://localhost:*", "http://127.0.0.1:*"]);
+  for (const source of formAction) assert.ok(allowed.has(source), `unexpected form-action source ${source}`);
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /frame-ancestors 'none'/);
+});
+
 test("oauth: authorization requests validate client, redirect, PKCE and scope", async () => {
   const storage = memoryStorage();
   const { body } = await register(storage);

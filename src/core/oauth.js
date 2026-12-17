@@ -43,11 +43,18 @@ const JSON_HEADERS = {
   pragma: "no-cache",
 };
 
+// form-action also covers the redirect that follows a form POST in Chromium
+// browsers (Chrome, Brave, Edge). After a correct password the server answers
+// 303 to the registered redirect URI, so that exact origin has to be listed or
+// the browser silently blocks the sign-in. Only the origins that
+// isAllowedRedirect() accepts are listed: Claude, and loopback for local tests.
+const FORM_ACTION = "'self' https://claude.ai http://localhost:* http://127.0.0.1:*";
+
 const HTML_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
   "content-security-policy":
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    `default-src 'none'; style-src 'unsafe-inline'; form-action ${FORM_ACTION}; base-uri 'none'; frame-ancestors 'none'`,
   "x-frame-options": "DENY",
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
