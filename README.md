@@ -123,8 +123,8 @@ Claude connects from Anthropic's infrastructure, not from your browser. A privat
 Clone the repository once:
 
 ```bash
-git clone https://github.com/NpcD3X/Claude-Notesnook.git
-cd Claude-Notesnook
+git clone https://github.com/NpcD3X/Claude-Notesnook-Connector.git
+cd Claude-Notesnook-Connector
 ```
 
 Generate two values now:
@@ -272,7 +272,7 @@ To see logs: `docker compose -f deploy/docker/compose.yaml logs -f`. The server 
    ```bash
    sudo mkdir -p /opt/claude-notesnook /var/lib/claude-notesnook
    sudo chown "$USER" /opt/claude-notesnook /var/lib/claude-notesnook
-   git clone https://github.com/NpcD3X/Claude-Notesnook.git /opt/claude-notesnook
+   git clone https://github.com/NpcD3X/Claude-Notesnook-Connector.git /opt/claude-notesnook
    ```
 
 3. Create an environment file that only your user can read:
